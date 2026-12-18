@@ -13,6 +13,7 @@ const { seedAll } = require('./src/data');
 const engine = require('./src/engine');
 const agent = require('./src/agent');
 const llm = require('./src/llm');
+const tts = require('./src/tts');
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC = path.join(__dirname, 'public');
@@ -103,7 +104,17 @@ function findMerchant(id) {
 }
 
 const routes = [
-  ['GET', /^\/api\/status$/, () => ({ ...llm.publicStatus(), languages: agent.LANGS })],
+  ['GET', /^\/api\/status$/, () => ({ ...llm.publicStatus(), languages: agent.LANGS, tts: tts.available() ? 'openai' : 'browser' })],
+  [
+    'POST',
+    /^\/api\/tts$/,
+    async (p, body) => {
+      const text = String(body.text || '').trim().slice(0, 800);
+      if (!text) throw Object.assign(new Error('Nothing to say.'), { status: 400 });
+      const lang = agent.LANGS[body.lang] ? body.lang : 'hi';
+      return tts.speech(text, agent.LANGS[lang].name);
+    },
+  ],
   ['GET', /^\/api\/merchants$/, () => merchants.map(engine.summary)],
   ['GET', /^\/api\/merchants\/(\w+)$/, (p) => engine.detail(findMerchant(p[1]))],
   ['GET', /^\/api\/portfolio$/, () => ({ ...engine.portfolio(merchants), merchants: merchants.map(engine.summary) })],
@@ -186,6 +197,7 @@ const server = http.createServer(async (req, res) => {
       try {
         const body = method === 'POST' ? await readBody(req) : {};
         const result = await handler(match, body);
+        if (Buffer.isBuffer(result)) return send(res, 200, result, { 'content-type': 'audio/mpeg' });
         return send(res, 200, result);
       } catch (e) {
         return send(res, e.status || 400, { error: e.message || 'Something went wrong' });

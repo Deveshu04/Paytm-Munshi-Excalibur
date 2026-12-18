@@ -80,11 +80,13 @@ Put one key in `.env`:
 
 If you fill in more than one key, Munshi uses the first in the table, unless you set `LLM_PROVIDER=anthropic|openai|gemini`. Restart the server after editing `.env`.
 
+**Spoken replies.** With `OPENAI_API_KEY` set, every reply is read aloud by OpenAI's speech model (`gpt-4o-mini-tts`; change it with `OPENAI_TTS_MODEL` and `OPENAI_TTS_VOICE`), in all seven languages, whichever provider writes the replies. Without that key, the browser's own voice is used where it has the language.
+
 ---
 
 ## A 3-minute demo walkthrough
 
-1. **Shop counter, Sharma Chai Point (Hindi).** Munshi opens with tonight's summary: today's QR sales against the 30-day average, a tip, and where credit stands. Turn on **Read replies aloud** to hear it.
+1. **Shop counter, Sharma Chai Point (Hindi).** Munshi opens with tonight's summary: today's QR sales against the 30-day average, a tip, and where credit stands. **Read replies aloud** is on by default; if the browser blocks sound before your first click, tap 🔊 on any reply.
 2. Tap **सप्लायर को ₹2,000 भेजो** (or press the mic and say it). Munshi quotes the fee in rupees and offers **Pay ₹2,000 with UPI PIN**. Enter any 4 digits. The ledger updates: available falls, outstanding rises, and the daily repayment from sales is shown.
 3. Tap **इस हफ़्ते धंधा मंदा है** ("business is slow this week"). Munshi offers a 2-day pause with no extra charge. Confirm it.
 4. Point at **What opens the regular loan**: the checklist that turns a non-borrower into a borrower, with QR sales of ₹2,000 a day as the bar.
@@ -104,6 +106,7 @@ Merchant (AI Soundbox)                       Partner lender (Pi console)
   ┌──────────── server.js (Node, zero dependencies) ───────────────┐
   │  agent.js   Munshi chat, evening summary, lender risk memo      │
   │  llm.js     Anthropic / OpenAI / Gemini adapter + demo fallback  │
+  │  tts.js     spoken replies (OpenAI speech, browser fallback)     │
   │  engine.js  credit ladder: sizing, sweeps, pauses, promotion,    │
   │             early warning, overdue freeze, graduation            │
   │  data.js    12 synthetic merchants, 90 days of QR sales          │
@@ -149,7 +152,8 @@ Paytm-Munshi-Excalibur/
 │   ├── data.js          synthetic merchants and sales history
 │   ├── engine.js        credit-ladder rules and simulation
 │   ├── agent.js         prompts, demo replies, response checking
-│   └── llm.js           provider adapter (Anthropic, OpenAI, Gemini)
+│   ├── llm.js           provider adapter (Anthropic, OpenAI, Gemini)
+│   └── tts.js           spoken replies in 7 languages
 ├── public/
 │   ├── index.html
 │   ├── css/styles.css   Paytm navy and cyan theme
@@ -189,7 +193,7 @@ Paytm-Munshi-Excalibur/
 - **The badge says Demo mode even with a key**: check the key is on the right line in `.env` with no spaces around it, then restart `npm start`.
 - **A warning in the chat says the provider returned an error**: the message includes the provider's reason. A 404 or "model not found" usually means your account needs a different model name (set `ANTHROPIC_MODEL`, `OPENAI_MODEL` or `GEMINI_MODEL`). A 401 means the key is wrong.
 - **The mic button is missing**: voice input needs Chrome or Edge. It works on `localhost` without HTTPS. Allow microphone access when asked.
-- **Replies aren't read aloud in Hindi**: your system needs a Hindi voice. Chrome on most systems has one; otherwise install one in your OS speech settings.
+- **Replies aren't read aloud**: add `OPENAI_API_KEY` to `.env` for spoken replies in all seven languages. Without it, the browser needs its own voice for the language, and most have only Hindi and English, if that. If the browser blocked sound before your first click, tap 🔊 on a reply.
 - **Fonts look plain**: the app loads Baloo 2 and Mukta from Google Fonts; offline it falls back to system fonts.
 
 ---

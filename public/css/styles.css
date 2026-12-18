@@ -179,6 +179,8 @@ main { max-width: 1360px; margin: 0 auto; padding: 24px 28px 64px; }
 .msg-system { align-self: center; background: transparent; color: var(--muted); font-size: 13px; text-align: center; padding: 2px 8px; }
 .msg-warn { align-self: stretch; max-width: none; background: var(--warn-soft); color: var(--warn); font-size: 13px; border-radius: var(--r-sm); }
 .msg-meta { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.msg-play { margin-left: 6px; padding: 0 4px; border: 0; background: none; font-size: 14px; line-height: 1; cursor: pointer; opacity: 0.6; vertical-align: middle; }
+.msg-play:hover, .msg-play:focus-visible { opacity: 1; }
 .msg-action { margin-top: 8px; }
 .msg-action .btn { padding: 6px 14px; font-size: 14px; }
 .typing { display: inline-flex; gap: 4px; }

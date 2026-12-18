@@ -53,7 +53,7 @@ const $ = (id) => document.getElementById(id);
 
 export async function initShop(status) {
   state.status = status;
-  state.speak = localStorage.getItem('munshi.speak') === '1';
+  state.speak = localStorage.getItem('munshi.speak') !== '0';
   $('speakToggle').checked = state.speak;
 
   const langSel = $('langSelect');
@@ -76,7 +76,7 @@ export async function initShop(status) {
   $('speakToggle').addEventListener('change', (e) => {
     state.speak = e.target.checked;
     localStorage.setItem('munshi.speak', state.speak ? '1' : '0');
-    if (!state.speak) window.speechSynthesis?.cancel();
+    if (!state.speak) stopSpeaking();
   });
   $('composer').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -131,7 +131,7 @@ async function loadMerchant() {
 function startConversation() {
   state.history = [];
   $('thread').innerHTML = '';
-  window.speechSynthesis?.cancel();
+  stopSpeaking();
   addMessage('system', `${state.merchant.shop}, ${fmtDate(state.merchant.today)}`);
   postBriefing();
 }
@@ -192,6 +192,7 @@ function handleAction(action, auto) {
 function addMessage(kind, text, { meta, action } = {}) {
   const li = el('li', { class: `msg msg-${kind}` }, text);
   if (meta) li.append(el('span', { class: 'msg-meta' }, meta));
+  if (kind === 'munshi') li.append(el('button', { class: 'msg-play', type: 'button', 'aria-label': 'Play this reply aloud', title: 'Play aloud', onclick: () => speak(text, { force: true }) }, '🔊'));
   if (action && action.type === 'draw') {
     li.append(el('div', { class: 'msg-action' }, el('button', { class: 'btn btn-primary', type: 'button', onclick: () => openPay(action) }, `Pay ${rupee(action.amount)} with UPI PIN`)));
   }
@@ -224,14 +225,60 @@ function renderChips() {
 
 /* ---------- Voice ---------- */
 
-function speak(text) {
-  if (!state.speak || !window.speechSynthesis || !text) return;
-  window.speechSynthesis.cancel();
+// Munshi's voice: the server's speech model when it has one (all 7 languages),
+// otherwise the browser's own voice for the language, if the browser has one.
+let audio = null;
+let speakSeq = 0;
+const noVoiceWarned = new Set();
+
+function stopSpeaking() {
+  speakSeq++;
+  if (audio) {
+    audio.pause();
+    audio = null;
+  }
+  window.speechSynthesis?.cancel();
+}
+
+async function speak(text, { force = false } = {}) {
+  if ((!state.speak && !force) || !text) return;
+  stopSpeaking();
+  const seq = speakSeq;
+  const lang = state.lang;
+  if (state.status?.tts === 'openai') {
+    try {
+      const res = await fetch('/api/tts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, lang }) });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
+      const blob = await res.blob();
+      if (seq !== speakSeq) return;
+      const url = URL.createObjectURL(blob);
+      audio = new Audio(url);
+      audio.onended = () => URL.revokeObjectURL(url);
+      await audio.play();
+      return;
+    } catch (e) {
+      if (seq !== speakSeq) return;
+      // Browsers block sound until the page has been clicked; the 🔊 button plays it later.
+      if (e.name === 'NotAllowedError') return;
+      console.warn('Server voice failed, using the browser voice:', e.message);
+    }
+  }
+  browserSpeak(text, lang);
+}
+
+function browserSpeak(text, lang) {
+  if (!window.speechSynthesis) return;
+  const code = SPEECH_LANG[lang] || 'hi-IN';
+  const voices = window.speechSynthesis.getVoices();
+  const voice = voices.find((v) => v.lang === code) || voices.find((v) => v.lang.replace('_', '-').startsWith(code.slice(0, 2)));
+  if (!voice && voices.length) {
+    if (!noVoiceWarned.has(lang)) toast(`This browser has no ${LANG_LABEL[lang] || lang} voice. Add an OpenAI key for spoken replies.`);
+    noVoiceWarned.add(lang);
+    return;
+  }
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = SPEECH_LANG[state.lang] || 'hi-IN';
-  const voice = window.speechSynthesis.getVoices().find((v) => v.lang === u.lang) || window.speechSynthesis.getVoices().find((v) => v.lang.startsWith(u.lang.slice(0, 2)));
+  u.lang = code;
   if (voice) u.voice = voice;
-  u.rate = 1;
   window.speechSynthesis.speak(u);
 }
 
@@ -443,6 +490,7 @@ function setupPauseDialog() {
       renderLedger();
       const msg = confirmText('paused', fmtDate(r.merchant.pauseUntil));
       addMessage('munshi', msg);
+      state.history.push({ role: 'assistant', content: msg });
       speak(msg);
       toast('Repayments paused for 2 days');
     } catch (e2) {

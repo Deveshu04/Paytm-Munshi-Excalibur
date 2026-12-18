@@ -102,8 +102,9 @@ function normaliseAction(a, d) {
   if (type === 'draw') {
     const amount = Math.round(Number(a.amount));
     if (!amount || amount <= 0) return { type: 'none' };
-    const supplier = d.suppliers.find((s) => s.id === a.supplierId) || d.suppliers[0];
-    return { type, amount, supplierId: supplier?.id || null };
+    // An unknown supplier is left blank so the merchant picks one in the pay dialog.
+    const supplier = d.suppliers.find((s) => s.id === a.supplierId);
+    return { type, amount, supplierId: supplier ? supplier.id : null };
   }
   if (type === 'pause' && !d.canPause) return { type: 'none' };
   return { type };
