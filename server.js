@@ -169,10 +169,16 @@ const routes = [
 ];
 
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-  if (!url.pathname.startsWith('/api/')) {
+  let url, pathname;
+  try {
+    url = new URL(req.url, 'http://localhost');
+    pathname = decodeURIComponent(url.pathname);
+  } catch {
+    return send(res, 400, { error: 'Bad request URL' });
+  }
+  if (!pathname.startsWith('/api/')) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
-    return serveStatic(req, res, decodeURIComponent(url.pathname));
+    return serveStatic(req, res, pathname);
   }
   for (const [method, pattern, handler] of routes) {
     const match = url.pathname.match(pattern);
