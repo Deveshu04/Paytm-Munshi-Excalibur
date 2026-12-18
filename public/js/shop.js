@@ -9,7 +9,34 @@ const CHIPS = {
   hi: ['आज का हिसाब बताओ', 'सप्लायर को ₹2,000 भेजो', 'बड़ा लोन कैसे मिलेगा?', 'इस हफ़्ते धंधा मंदा है'],
   mr: ['आजचा हिशोब सांगा', 'सप्लायरला ₹2,000 पाठवा', 'मोठं कर्ज कसं मिळेल?', 'या आठवड्यात धंदा मंद आहे'],
   en: ['How were sales today?', 'Pay my supplier ₹2,000', 'How do I get a bigger loan?', 'Business is slow this week'],
+  ta: ['இன்றைய கணக்கு சொல்லுங்கள்', 'சப்ளையருக்கு ₹2,000 அனுப்புங்கள்', 'பெரிய கடன் எப்படி கிடைக்கும்?', 'இந்த வாரம் வியாபாரம் மந்தம்'],
+  bn: ['আজকের হিসাব বলো', 'সাপ্লায়ারকে ₹2,000 পাঠাও', 'বড় লোন কীভাবে পাব?', 'এই সপ্তাহে ব্যবসা মন্দা'],
+  te: ['ఈ రోజు లెక్క చెప్పండి', 'సప్లయర్‌కు ₹2,000 పంపండి', 'పెద్ద లోన్ ఎలా వస్తుంది?', 'ఈ వారం వ్యాపారం మందంగా ఉంది'],
+  gu: ['આજનો હિસાબ કહો', 'સપ્લાયરને ₹2,000 મોકલો', 'મોટી લોન કેવી રીતે મળે?', 'આ અઠવાડિયે ધંધો મંદો છે'],
 };
+
+// Fixed confirmations shown after a payment or pause, so they never wait on the model.
+const CONFIRM = {
+  paid: {
+    en: (s, a, f, d) => `Paid ${a} to ${s}. Fee ${f}. About ${d} a day will come back from your sales.`,
+    hi: (s, a, f, d) => `${s} को ${a} भेज दिए। फ़ीस ${f}। रोज़ की बिक्री से लगभग ${d} कटेंगे।`,
+    mr: (s, a, f, d) => `${s} यांना ${a} पाठवले. फी ${f}. रोजच्या विक्रीतून दररोज सुमारे ${d} कापले जातील.`,
+    ta: (s, a, f, d) => `${s}-க்கு ${a} அனுப்பப்பட்டது. கட்டணம் ${f}. தினசரி விற்பனையிலிருந்து நாளொன்றுக்கு சுமார் ${d} பிடிக்கப்படும்.`,
+    bn: (s, a, f, d) => `${s}-কে ${a} পাঠানো হয়েছে। ফি ${f}। রোজকার বিক্রি থেকে দিনে প্রায় ${d} কাটা হবে।`,
+    te: (s, a, f, d) => `${s}కు ${a} పంపాము. ఫీజు ${f}. రోజువారీ అమ్మకాల నుండి రోజుకు సుమారు ${d} కట్ అవుతుంది.`,
+    gu: (s, a, f, d) => `${s}ને ${a} મોકલી દીધા. ફી ${f}. રોજના વેચાણમાંથી દરરોજ આશરે ${d} કપાશે.`,
+  },
+  paused: {
+    en: (r) => `Repayments are paused for 2 days and restart on ${r}. No extra charge.`,
+    hi: (r) => `2 दिन के लिए कटौती रुकी है, ${r} से फिर शुरू होगी। कोई अतिरिक्त चार्ज नहीं।`,
+    mr: (r) => `2 दिवसांसाठी कपात थांबवली आहे, ${r} पासून पुन्हा सुरू होईल. कोणतेही अतिरिक्त शुल्क नाही.`,
+    ta: (r) => `2 நாட்களுக்கு பிடித்தம் நிறுத்தப்பட்டது, ${r} முதல் மீண்டும் தொடங்கும். கூடுதல் கட்டணம் இல்லை.`,
+    bn: (r) => `২ দিনের জন্য কাটা বন্ধ রাখা হয়েছে, ${r} থেকে আবার শুরু হবে। কোনো বাড়তি চার্জ নেই।`,
+    te: (r) => `2 రోజుల పాటు కోత ఆపాము, ${r} నుండి మళ్లీ మొదలవుతుంది. అదనపు ఛార్జీ లేదు.`,
+    gu: (r) => `2 દિવસ માટે કપાત બંધ છે, ${r}થી ફરી શરૂ થશે. કોઈ વધારાનો ચાર્જ નથી.`,
+  },
+};
+const confirmText = (kind, ...args) => (CONFIRM[kind][state.lang] || CONFIRM[kind].en)(...args);
 
 const state = {
   merchantId: null,
@@ -288,7 +315,7 @@ function renderLedger() {
   const items = [
     ['Available to spend', rupee(m.available), m.limit ? `of a ${rupee(m.limit)} limit` : m.graduated ? 'Moved to regular loan' : 'Opens after coaching'],
     ['Outstanding', rupee(m.outstanding), od ? `incl. ${rupee(od.fee)} fee` : 'Nothing to repay'],
-    ['Repays from sales', m.outstanding ? `${rupee(m.expectedDailySweep)}/day` : '—', m.pauseUntil ? `Paused until ${fmtDate(m.pauseUntil)}` : 'About 20% of QR sales'],
+    ['Repays from sales', m.outstanding ? `${rupee(m.expectedDailySweep)}/day` : '—', m.pauseUntil ? `Paused, restarts ${fmtDate(m.pauseUntil)}` : 'About 20% of QR sales'],
     ['Due by', od ? fmtDate(od.due) : '—', od ? (m.overdue ? 'Past due' : `${od.supplier.name}`) : `${m.rules.cycleDays}-day cycles`],
   ];
   for (const [dt, dd, small] of items) fig.append(el('div', {}, el('dt', {}, dt), el('dd', {}, dd, el('small', {}, small))));
@@ -296,7 +323,7 @@ function renderLedger() {
   $('creditNote').textContent = m.overdue ? 'New payments are paused until the overdue amount is cleared.' : `Fee ${Math.round(m.rules.feeRate * 1000) / 10}% per payment, always shown in rupees first.`;
   $('payBtn').disabled = !(m.available >= 100);
   $('pauseBtn').disabled = !m.canPause;
-  $('pauseBtn').textContent = m.pauseUntil ? `Paused until ${fmtDate(m.pauseUntil)}` : 'Pause repayments';
+  $('pauseBtn').textContent = m.pauseUntil ? `Paused, restarts ${fmtDate(m.pauseUntil)}` : 'Pause repayments';
 
   salesChart($('salesChart'), m.history, { bar: m.rules.barDailySales });
   $('salesNote').textContent = `${m.trend >= 0 ? 'Up' : 'Down'} ${Math.abs(m.trend)}% on the previous fortnight`;
@@ -347,7 +374,7 @@ function setupPayDialog() {
       dlg.close();
       state.merchant = r.merchant;
       renderLedger();
-      const msg = state.lang === 'en' ? `Paid ${rupee(r.drawing.amount)} to ${r.drawing.supplier.name}. Fee ${rupee(r.drawing.fee)}. About ${rupee(r.merchant.expectedDailySweep)} a day will come back from your sales.` : `${r.drawing.supplier.name} को ${rupee(r.drawing.amount)} भेज दिए। फ़ीस ${rupee(r.drawing.fee)}। रोज़ की बिक्री से लगभग ${rupee(r.merchant.expectedDailySweep)} कटेंगे।`;
+      const msg = confirmText('paid', r.drawing.supplier.name, rupee(r.drawing.amount), rupee(r.drawing.fee), rupee(r.merchant.expectedDailySweep));
       addMessage('munshi', msg, { meta: 'Payment done' });
       state.history.push({ role: 'assistant', content: msg });
       speak(msg);
@@ -414,7 +441,7 @@ function setupPauseDialog() {
       dlg.close();
       state.merchant = r.merchant;
       renderLedger();
-      const msg = state.lang === 'en' ? `Repayments are paused until ${fmtDate(r.merchant.pauseUntil)}. No extra charge.` : `${fmtDate(r.merchant.pauseUntil)} तक कटौती रुकी है। कोई अतिरिक्त चार्ज नहीं।`;
+      const msg = confirmText('paused', fmtDate(r.merchant.pauseUntil));
       addMessage('munshi', msg);
       speak(msg);
       toast('Repayments paused for 2 days');

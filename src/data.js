@@ -163,7 +163,8 @@ function seedMerchant(def, today) {
     const stageAtTime = Math.min(3, 1 + c);
     const amount = Math.round((Math.min(limits[stageAtTime], def.baseline * 5) * (0.6 + rng() * 0.3)) / 500) * 500;
     const fee = Math.round(amount * 0.015);
-    const repaidOn = addDays(drawnOn, 20 + Math.floor(rng() * 6));
+    const payoff = addDays(drawnOn, 20 + Math.floor(rng() * 6));
+    const repaidOn = payoff > today ? today : payoff;
     m.drawings.push({
       id: `${def.id}-d${++m.seq}`,
       amount,
@@ -216,7 +217,7 @@ function seedMerchant(def, today) {
   m.log.push({ date: m.coachingSince, actor: 'Munshi', text: `Started evening coaching for ${def.shop}.` });
   if (def.stage >= 1) m.log.push({ date: addDays(m.coachingSince, 15), actor: 'Underwrite agent', text: 'Unlocked a starter line, sized to 30 days of cash flow.' });
   for (const d of m.drawings) {
-    m.log.push({ date: d.drawnOn, actor: 'Merchant', text: `Paid ₹${d.amount.toLocaleString('en-IN')} to ${d.supplier.name} from the credit line.` });
+    m.log.push({ date: d.drawnOn, actor: 'Merchant', text: `Paid ₹${d.amount.toLocaleString('en-IN')} to ${d.supplier.name} from the credit line. Fee ₹${d.fee.toLocaleString('en-IN')}.` });
     if (d.status === 'repaid') m.log.push({ date: d.closedOn, actor: 'Collect agent', text: `Cycle closed: ₹${(d.amount + d.fee).toLocaleString('en-IN')} repaid on time from daily sales.` });
   }
   if (def.struggling) m.log.push({ date: addDays(today, -2), actor: 'Collect agent', text: 'Sales down sharply this week. Early warning raised.' });

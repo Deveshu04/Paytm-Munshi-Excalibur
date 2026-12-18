@@ -41,7 +41,8 @@ function context(d) {
       due: d.openDrawing.due,
       supplier: d.openDrawing.supplier.name,
     },
-    expectedDailyRepaymentFromSales: d.expectedDailySweep,
+    typicalDailyRepaymentFromSales: d.expectedDailySweep,
+    repaidFromSalesToday: d.history.length ? d.history[d.history.length - 1].sweep : 0,
     repaymentsPaused: !!d.pauseUntil,
     canPause: d.canPause,
     pauseLengthDays: d.rules.pauseDays,
@@ -143,8 +144,8 @@ async function riskMemo(d) {
   const cfg = llm.config();
   const ctx = {
     ...context(d),
-    riskScore: d.riskScore,
-    riskBand: d.riskBand,
+    riskScore: `${d.riskScore} out of 100 (higher means safer)`,
+    riskBand: `${d.riskBand} risk`,
     salesVolatilityPct: d.volatility,
     onTimeCycles: d.onTimeCycles,
     onTimeRate: d.onTimeRate,
@@ -182,10 +183,10 @@ function demoChat(d, message, lang) {
   const amount = findAmount(t);
   const supplier = d.suppliers.find((s) => t.includes(s.name.toLowerCase().split(' ')[0])) || d.suppliers[0];
 
-  const wantsPay = /pay|supplier|bhej|chuka|de do|paise do|भेज|चुका|भुगतान|सप्लायर|दे दो/.test(t);
-  const wantsPause = /slow|pause|ruk|mushkil|kam|band|nahi bik|मुश्किल|रोक|कम|मंदा|बंद/.test(t);
-  const wantsCredit = /credit|loan|udhaar|limit|eligib|bada|bigger|लोन|क्रेडिट|उधार|लिमिट|बड़ा/.test(t);
-  const wantsSales = /sale|hisaab|hisab|aaj|today|kitna|bikri|बिक्री|हिसाब|आज|कितना/.test(t);
+  const wantsPay = /pay|supplier|bhej|chuka|de do|paise do|भेज|चुका|भुगतान|सप्लायर|दे दो|पाठवा|அனுப்ப|சப்ளையர|পাঠাও|সাপ্লায়ার|పంపండి|సప్లయర్|મોકલો|સપ્લાયર/.test(t);
+  const wantsPause = /slow|pause|ruk|mushkil|kam|band|nahi bik|मुश्किल|रोक|कम|मंदा|बंद|मंद|மந்தம்|মন্দা|మందంగా|મંદો/.test(t);
+  const wantsCredit = /credit|loan|udhaar|limit|eligib|bada|bigger|लोन|क्रेडिट|उधार|लिमिट|बड़ा|कर्ज|கடன்|লোন|లోన్|લોન/.test(t);
+  const wantsSales = /sale|hisaab|hisab|aaj|today|kitna|bikri|बिक्री|हिसाब|आज|कितना|हिशोब|கணக்கு|হিসাব|లెక్క|હિસાબ/.test(t);
 
   if (wantsPay) {
     if (d.stage < 1 || d.graduated) {

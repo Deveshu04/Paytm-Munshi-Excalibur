@@ -206,7 +206,8 @@ function draw(m, { amount, supplierId }) {
   if (hasOverdue(m)) throw new Error('Clear the overdue amount before using credit again.');
   const avail = available(m);
   if (amount > avail) throw new Error(`Only ${rupee(avail)} is available right now.`);
-  const supplier = m.suppliers.find((s) => s.id === supplierId) || m.suppliers[0];
+  const supplier = m.suppliers.find((s) => s.id === supplierId);
+  if (!supplier) throw new Error('Choose one of this shop’s suppliers.');
   const q = quote(m, amount);
   const d = {
     id: `${m.id}-d${++m.seq}`,

@@ -101,7 +101,7 @@ async function openDrawer(id, { keepFocus = false } = {}) {
   const body = $('drawerBody');
   body.innerHTML = '';
 
-  body.append(el('div', { class: 'badges' }, el('span', { class: 'badge b-info' }, m.stageName), statusBadges(m).map(([t, c]) => el('span', { class: `badge ${c}` }, t))));
+  body.append(el('div', { class: 'badges' }, el('span', { class: 'badge b-info' }, m.stageName), statusBadges(m).filter(([t]) => t !== m.stageName).map(([t, c]) => el('span', { class: `badge ${c}` }, t))));
 
   const facts = el('dl', { class: 'facts' });
   [
