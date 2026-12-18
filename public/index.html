@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paytm Munshi</title>
+  <meta name="description" content="Munshi: an AI accountant on the Paytm Soundbox that builds a credit record for small merchants.">
+  <link rel="icon" href="/assets/paytm-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Mukta:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <img src="/assets/paytm-logo.png" alt="Paytm" class="brand-logo" width="96" height="32">
+      <span class="brand-sep" aria-hidden="true"></span>
+      <span class="brand-name">Munshi</span>
+    </div>
+
+    <nav class="tabs" aria-label="Views">
+      <a href="#/shop" class="tab" data-view="shop">Shop counter</a>
+      <a href="#/lender" class="tab" data-view="lender">Lender console</a>
+    </nav>
+
+    <div class="sim" aria-label="Simulation">
+      <span class="sim-date" id="simDate" title="Simulated date">—</span>
+      <button class="btn btn-quiet" data-advance="1" type="button">Next day</button>
+      <button class="btn btn-quiet" data-advance="15" type="button">Skip 15 days</button>
+      <button class="btn btn-quiet" id="resetBtn" type="button">Reset</button>
+      <span class="ai-status" id="aiStatus" role="status">Checking AI…</span>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ============ SHOP COUNTER ============ -->
+    <section class="view" id="view-shop" aria-labelledby="shopTitle" hidden>
+      <div class="shop-bar">
+        <h1 id="shopTitle" class="visually-hidden">Shop counter</h1>
+        <label class="field-inline">
+          <span>Shop</span>
+          <select id="merchantSelect"></select>
+        </label>
+        <label class="field-inline">
+          <span>Munshi speaks</span>
+          <select id="langSelect"></select>
+        </label>
+        <label class="switch">
+          <input type="checkbox" id="speakToggle">
+          <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+          <span>Read replies aloud</span>
+        </label>
+      </div>
+
+      <div class="shop-grid">
+        <!-- The Soundbox -->
+        <div class="soundbox" aria-label="Paytm AI Soundbox">
+          <div class="sb-top">
+            <div class="sb-plate"><img src="/assets/paytm-logo.png" alt="Paytm" width="84" height="28"></div>
+            <div class="sb-ticker" aria-live="polite">
+              <span class="sb-ticker-label">Received today on QR</span>
+              <span class="sb-ticker-amount" id="sbToday">₹0</span>
+            </div>
+          </div>
+
+          <div class="sb-screen">
+            <div class="sb-screen-head">
+              <span class="sb-dot" id="sbDot" aria-hidden="true"></span>
+              <span id="sbShop">Munshi</span>
+            </div>
+            <ol class="thread" id="thread" aria-live="polite" aria-label="Conversation with Munshi"></ol>
+            <div class="chips" id="chips" aria-label="Suggestions"></div>
+            <form class="composer" id="composer" autocomplete="off">
+              <label for="msgInput" class="visually-hidden">Message Munshi</label>
+              <input id="msgInput" type="text" placeholder="Ask Munshi…" maxlength="500">
+              <button type="button" class="icon-btn mic" id="micBtn" aria-label="Speak to Munshi" title="Speak to Munshi">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg>
+              </button>
+              <button type="submit" class="icon-btn send" aria-label="Send">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M3.4 20.4 21 12 3.4 3.6 3 10l12 2-12 2z"/></svg>
+              </button>
+            </form>
+          </div>
+
+          <div class="sb-grille" aria-hidden="true"></div>
+        </div>
+
+        <!-- Munshi's ledger -->
+        <div class="ledger">
+          <section class="panel" aria-labelledby="ladderTitle">
+            <div class="panel-head">
+              <h2 id="ladderTitle">Credit ladder</h2>
+              <p class="panel-sub" id="nextStep"></p>
+            </div>
+            <ol class="ladder" id="ladder"></ol>
+          </section>
+
+          <section class="panel credit" aria-labelledby="creditTitle">
+            <div class="panel-head">
+              <h2 id="creditTitle">Credit line</h2>
+              <p class="panel-sub" id="creditNote"></p>
+            </div>
+            <dl class="figures" id="figures"></dl>
+            <div class="actions">
+              <button class="btn btn-primary" id="payBtn" type="button">Pay a supplier</button>
+              <button class="btn btn-ghost" id="pauseBtn" type="button">Pause repayments</button>
+            </div>
+          </section>
+
+          <section class="panel" aria-labelledby="salesTitle">
+            <div class="panel-head">
+              <h2 id="salesTitle">QR sales, last 90 days</h2>
+              <p class="panel-sub" id="salesNote"></p>
+            </div>
+            <div class="chart" id="salesChart"></div>
+            <div class="legend">
+              <span><i class="sw sw-bar"></i>Daily QR sales</span>
+              <span><i class="sw sw-sweep"></i>Repaid from that day’s sales</span>
+              <span><i class="sw sw-line"></i>Regular-loan bar</span>
+            </div>
+          </section>
+
+          <div class="ledger-split">
+            <section class="panel" id="checklistPanel" aria-labelledby="checkTitle">
+              <div class="panel-head"><h2 id="checkTitle">What opens the regular loan</h2></div>
+              <ul class="checklist" id="checklist"></ul>
+            </section>
+            <section class="panel" aria-labelledby="activityTitle">
+              <div class="panel-head"><h2 id="activityTitle">Recent activity</h2></div>
+              <ul class="activity" id="activity"></ul>
+            </section>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ LENDER CONSOLE ============ -->
+    <section class="view" id="view-lender" aria-labelledby="lenderTitle" hidden>
+      <div class="lender-head">
+        <div>
+          <h1 id="lenderTitle">Starter book</h1>
+          <p class="lender-sub">Paytm Intelligence agents working for the partner lender: underwriting, collections and graduation.</p>
+        </div>
+      </div>
+
+      <dl class="kpis" id="kpis"></dl>
+
+      <section class="panel stages" aria-labelledby="stagesTitle">
+        <div class="panel-head"><h2 id="stagesTitle">Merchants by step</h2></div>
+        <div class="stagebar" id="stagebar"></div>
+      </section>
+
+      <div class="lender-grid">
+        <section class="panel table-panel" aria-labelledby="tableTitle">
+          <div class="panel-head">
+            <h2 id="tableTitle">Merchants</h2>
+            <label class="field-inline small">
+              <span>Show</span>
+              <select id="filterSelect">
+                <option value="all">All merchants</option>
+                <option value="attention">Needs attention</option>
+                <option value="ready">Ready to graduate</option>
+                <option value="credit">Using credit</option>
+              </select>
+            </label>
+          </div>
+          <div class="table-wrap">
+            <table class="mtable">
+              <thead>
+                <tr>
+                  <th scope="col">Merchant</th>
+                  <th scope="col">Step</th>
+                  <th scope="col" class="num">Avg QR / day</th>
+                  <th scope="col">Risk</th>
+                  <th scope="col" class="num">Outstanding</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody id="mtableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel feed-panel" aria-labelledby="feedTitle">
+          <div class="panel-head"><h2 id="feedTitle">Agent activity</h2></div>
+          <ul class="feed" id="feed"></ul>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <!-- Merchant drawer (lender) -->
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="drawer" id="drawer" aria-labelledby="drawerTitle" aria-modal="true" role="dialog" hidden>
+    <div class="drawer-head">
+      <div>
+        <h2 id="drawerTitle"></h2>
+        <p class="drawer-sub" id="drawerSub"></p>
+      </div>
+      <button class="icon-btn close" id="drawerClose" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7 4.3 4.3l6.3 6.3 6.3-6.3z"/></svg>
+      </button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+
+  <!-- Pay supplier dialog -->
+  <dialog class="modal" id="payDialog" aria-labelledby="payTitle">
+    <form method="dialog" id="payForm" class="modal-body">
+      <h2 id="payTitle">Pay a supplier from your credit line</h2>
+      <label class="field">
+        <span>Supplier</span>
+        <select id="paySupplier" required></select>
+      </label>
+      <label class="field">
+        <span>Amount</span>
+        <div class="amount-input"><span aria-hidden="true">₹</span><input id="payAmount" type="number" inputmode="numeric" min="100" step="100" required></div>
+        <small id="payAvail"></small>
+      </label>
+      <div class="quote" id="payQuote" aria-live="polite"></div>
+      <label class="field">
+        <span>UPI PIN</span>
+        <input id="payPin" type="password" inputmode="numeric" pattern="\d{4}(\d{2})?" maxlength="6" required placeholder="4 or 6 digits">
+        <small>Prototype: any 4 or 6 digits work. No real money moves.</small>
+      </label>
+      <p class="form-error" id="payError" role="alert"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" value="cancel" id="payCancel">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="paySubmit">Pay</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Pause dialog -->
+  <dialog class="modal" id="pauseDialog" aria-labelledby="pauseTitle">
+    <form method="dialog" class="modal-body">
+      <h2 id="pauseTitle">Pause repayments for 2 days?</h2>
+      <p>Nothing is taken from your sales for the next 2 days. Your due date moves by 2 days. There is no extra charge. You can pause once in each cycle.</p>
+      <p class="form-error" id="pauseError" role="alert"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="pauseCancel">Keep repaying</button>
+        <button type="submit" class="btn btn-primary" id="pauseConfirm">Pause for 2 days</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

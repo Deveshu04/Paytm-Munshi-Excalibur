@@ -1,0 +1,434 @@
+// Shop counter: the merchant's AI Soundbox and Munshi's ledger.
+import { api, rupee, fmtDate, el, toast } from './util.js';
+import { salesChart } from './chart.js';
+
+const SPEECH_LANG = { hi: 'hi-IN', en: 'en-IN', mr: 'mr-IN', ta: 'ta-IN', bn: 'bn-IN', te: 'te-IN', gu: 'gu-IN' };
+const LANG_LABEL = { hi: 'हिन्दी Hindi', en: 'English', mr: 'मराठी Marathi', ta: 'தமிழ் Tamil', bn: 'বাংলা Bengali', te: 'తెలుగు Telugu', gu: 'ગુજરાતી Gujarati' };
+
+const CHIPS = {
+  hi: ['आज का हिसाब बताओ', 'सप्लायर को ₹2,000 भेजो', 'बड़ा लोन कैसे मिलेगा?', 'इस हफ़्ते धंधा मंदा है'],
+  mr: ['आजचा हिशोब सांगा', 'सप्लायरला ₹2,000 पाठवा', 'मोठं कर्ज कसं मिळेल?', 'या आठवड्यात धंदा मंद आहे'],
+  en: ['How were sales today?', 'Pay my supplier ₹2,000', 'How do I get a bigger loan?', 'Business is slow this week'],
+};
+
+const state = {
+  merchantId: null,
+  lang: 'hi',
+  merchant: null,
+  history: [],
+  speak: false,
+  listening: false,
+  busy: false,
+  status: null,
+};
+
+const $ = (id) => document.getElementById(id);
+
+export async function initShop(status) {
+  state.status = status;
+  state.speak = localStorage.getItem('munshi.speak') === '1';
+  $('speakToggle').checked = state.speak;
+
+  const langSel = $('langSelect');
+  for (const code of Object.keys(status.languages)) langSel.append(el('option', { value: code }, LANG_LABEL[code] || status.languages[code].name));
+
+  const list = await api('/merchants');
+  const sel = $('merchantSelect');
+  for (const m of list) sel.append(el('option', { value: m.id }, `${m.shop}, ${m.city}`));
+
+  const saved = localStorage.getItem('munshi.merchant');
+  state.merchantId = list.find((m) => m.id === saved) ? saved : list[0].id;
+  sel.value = state.merchantId;
+
+  sel.addEventListener('change', () => selectMerchant(sel.value, { resetLang: true }));
+  langSel.addEventListener('change', () => {
+    state.lang = langSel.value;
+    renderChips();
+    startConversation();
+  });
+  $('speakToggle').addEventListener('change', (e) => {
+    state.speak = e.target.checked;
+    localStorage.setItem('munshi.speak', state.speak ? '1' : '0');
+    if (!state.speak) window.speechSynthesis?.cancel();
+  });
+  $('composer').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = $('msgInput');
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    sendMessage(text);
+  });
+  $('payBtn').addEventListener('click', () => openPay());
+  $('pauseBtn').addEventListener('click', () => openPause());
+  setupPayDialog();
+  setupPauseDialog();
+  setupMic();
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (state.merchant && !document.getElementById('view-shop').hidden) salesChart($('salesChart'), state.merchant.history, { bar: state.merchant.rules.barDailySales });
+    }, 150);
+  });
+
+  await selectMerchant(state.merchantId, { resetLang: true });
+}
+
+export async function refreshShop({ newDay = false } = {}) {
+  if (!state.merchantId) return;
+  await loadMerchant();
+  if (newDay) {
+    addMessage('system', `New day: ${fmtDate(state.merchant.today)}`);
+    await postBriefing();
+  }
+}
+
+async function selectMerchant(id, { resetLang } = {}) {
+  state.merchantId = id;
+  localStorage.setItem('munshi.merchant', id);
+  await loadMerchant();
+  if (resetLang) {
+    state.lang = state.merchant.lang in state.status.languages ? state.merchant.lang : 'hi';
+    $('langSelect').value = state.lang;
+  }
+  renderChips();
+  startConversation();
+}
+
+async function loadMerchant() {
+  state.merchant = await api(`/merchants/${state.merchantId}`);
+  renderLedger();
+}
+
+function startConversation() {
+  state.history = [];
+  $('thread').innerHTML = '';
+  window.speechSynthesis?.cancel();
+  addMessage('system', `${state.merchant.shop}, ${fmtDate(state.merchant.today)}`);
+  postBriefing();
+}
+
+async function postBriefing() {
+  const pending = addTyping();
+  try {
+    const r = await api(`/merchants/${state.merchantId}/briefing`, { lang: state.lang });
+    pending.remove();
+    if (r.warning) addMessage('warn', r.warning);
+    addMessage('munshi', r.text, { meta: 'Evening summary' });
+    state.history.push({ role: 'assistant', content: r.text });
+    speak(r.text);
+  } catch (e) {
+    pending.remove();
+    addMessage('warn', e.message);
+  }
+}
+
+async function sendMessage(text) {
+  if (state.busy) return;
+  state.busy = true;
+  addMessage('me', text);
+  const pending = addTyping();
+  try {
+    const r = await api(`/merchants/${state.merchantId}/chat`, { message: text, lang: state.lang, history: state.history });
+    pending.remove();
+    state.history.push({ role: 'user', content: text }, { role: 'assistant', content: r.reply });
+    if (r.warning) addMessage('warn', r.warning);
+    addMessage('munshi', r.reply, { action: r.action });
+    speak(r.reply);
+    handleAction(r.action, true);
+  } catch (e) {
+    pending.remove();
+    addMessage('warn', e.message);
+  } finally {
+    state.busy = false;
+  }
+}
+
+function handleAction(action, auto) {
+  if (!action || action.type === 'none') return;
+  if (action.type === 'show_eligibility') {
+    const p = $('checklistPanel');
+    p.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    p.classList.remove('flash');
+    void p.offsetWidth;
+    p.classList.add('flash');
+  }
+  if (!auto) {
+    if (action.type === 'draw') openPay(action);
+    if (action.type === 'pause') openPause();
+  }
+}
+
+/* ---------- Thread ---------- */
+
+function addMessage(kind, text, { meta, action } = {}) {
+  const li = el('li', { class: `msg msg-${kind}` }, text);
+  if (meta) li.append(el('span', { class: 'msg-meta' }, meta));
+  if (action && action.type === 'draw') {
+    li.append(el('div', { class: 'msg-action' }, el('button', { class: 'btn btn-primary', type: 'button', onclick: () => openPay(action) }, `Pay ${rupee(action.amount)} with UPI PIN`)));
+  }
+  if (action && action.type === 'pause') {
+    li.append(el('div', { class: 'msg-action' }, el('button', { class: 'btn btn-primary', type: 'button', onclick: () => openPause() }, 'Pause for 2 days')));
+  }
+  $('thread').append(li);
+  li.scrollIntoView({ block: 'end', behavior: 'smooth' });
+  return li;
+}
+
+function addTyping() {
+  $('sbDot')?.classList.add('thinking');
+  const li = el('li', { class: 'msg msg-munshi', 'aria-label': 'Munshi is thinking' }, el('span', { class: 'typing' }, el('i'), el('i'), el('i')));
+  $('thread').append(li);
+  li.scrollIntoView({ block: 'end' });
+  return {
+    remove: () => {
+      li.remove();
+      $('sbDot')?.classList.remove('thinking');
+    },
+  };
+}
+
+function renderChips() {
+  const chips = $('chips');
+  chips.innerHTML = '';
+  for (const c of CHIPS[state.lang] || CHIPS.en) chips.append(el('button', { class: 'chip', type: 'button', onclick: () => sendMessage(c) }, c));
+}
+
+/* ---------- Voice ---------- */
+
+function speak(text) {
+  if (!state.speak || !window.speechSynthesis || !text) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = SPEECH_LANG[state.lang] || 'hi-IN';
+  const voice = window.speechSynthesis.getVoices().find((v) => v.lang === u.lang) || window.speechSynthesis.getVoices().find((v) => v.lang.startsWith(u.lang.slice(0, 2)));
+  if (voice) u.voice = voice;
+  u.rate = 1;
+  window.speechSynthesis.speak(u);
+}
+
+function setupMic() {
+  const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const btn = $('micBtn');
+  if (!Rec) {
+    btn.hidden = true;
+    return;
+  }
+  let rec = null;
+  btn.addEventListener('click', () => {
+    if (state.listening) {
+      rec?.stop();
+      return;
+    }
+    rec = new Rec();
+    rec.lang = SPEECH_LANG[state.lang] || 'hi-IN';
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    const input = $('msgInput');
+    rec.onstart = () => {
+      state.listening = true;
+      btn.classList.add('listening');
+      btn.setAttribute('aria-label', 'Stop listening');
+      input.placeholder = 'Listening…';
+    };
+    rec.onresult = (e) => {
+      const r = Array.from(e.results).map((x) => x[0].transcript).join(' ');
+      input.value = r;
+      if (e.results[e.results.length - 1].isFinal) {
+        rec.stop();
+        const text = input.value.trim();
+        input.value = '';
+        if (text) sendMessage(text);
+      }
+    };
+    rec.onerror = (e) => {
+      if (e.error === 'not-allowed') toast('Allow microphone access to talk to Munshi.');
+      else if (e.error !== 'no-speech' && e.error !== 'aborted') toast('Voice input stopped: ' + e.error);
+    };
+    rec.onend = () => {
+      state.listening = false;
+      btn.classList.remove('listening');
+      btn.setAttribute('aria-label', 'Speak to Munshi');
+      input.placeholder = 'Ask Munshi…';
+    };
+    rec.start();
+  });
+}
+
+/* ---------- Ledger ---------- */
+
+function renderLedger() {
+  const m = state.merchant;
+  $('sbToday').textContent = rupee(m.todaySales);
+  $('sbShop').textContent = `Munshi, for ${m.owner}`;
+  $('nextStep').textContent = m.nextStep;
+
+  const ladder = $('ladder');
+  ladder.innerHTML = '';
+  const caps = ['Free coaching', 'Up to ₹5,000', 'Up to ₹10,000', 'Up to ₹15,000', '~₹2 lakh loan'];
+  const pct = Math.min(m.stage, 4) / 4;
+  ladder.append(el('span', { class: 'ladder-fill', style: { width: `${pct * 80}%` }, 'aria-hidden': 'true' }));
+  m.rules.stageNames.forEach((name, i) => {
+    const cls = i < m.stage ? 'rung done' : i === m.stage ? 'rung current' : 'rung';
+    ladder.append(
+      el(
+        'li',
+        { class: cls, 'aria-current': i === m.stage ? 'step' : null },
+        el('span', { class: 'rung-dot' }, i < m.stage ? '✓' : String(i + 1)),
+        el('span', { class: 'rung-name' }, name),
+        el('span', { class: 'rung-cap' }, caps[i])
+      )
+    );
+  });
+
+  const fig = $('figures');
+  fig.innerHTML = '';
+  const od = m.openDrawing;
+  const items = [
+    ['Available to spend', rupee(m.available), m.limit ? `of a ${rupee(m.limit)} limit` : m.graduated ? 'Moved to regular loan' : 'Opens after coaching'],
+    ['Outstanding', rupee(m.outstanding), od ? `incl. ${rupee(od.fee)} fee` : 'Nothing to repay'],
+    ['Repays from sales', m.outstanding ? `${rupee(m.expectedDailySweep)}/day` : '—', m.pauseUntil ? `Paused until ${fmtDate(m.pauseUntil)}` : 'About 20% of QR sales'],
+    ['Due by', od ? fmtDate(od.due) : '—', od ? (m.overdue ? 'Past due' : `${od.supplier.name}`) : `${m.rules.cycleDays}-day cycles`],
+  ];
+  for (const [dt, dd, small] of items) fig.append(el('div', {}, el('dt', {}, dt), el('dd', {}, dd, el('small', {}, small))));
+
+  $('creditNote').textContent = m.overdue ? 'New payments are paused until the overdue amount is cleared.' : `Fee ${Math.round(m.rules.feeRate * 1000) / 10}% per payment, always shown in rupees first.`;
+  $('payBtn').disabled = !(m.available >= 100);
+  $('pauseBtn').disabled = !m.canPause;
+  $('pauseBtn').textContent = m.pauseUntil ? `Paused until ${fmtDate(m.pauseUntil)}` : 'Pause repayments';
+
+  salesChart($('salesChart'), m.history, { bar: m.rules.barDailySales });
+  $('salesNote').textContent = `${m.trend >= 0 ? 'Up' : 'Down'} ${Math.abs(m.trend)}% on the previous fortnight`;
+
+  const cl = $('checklist');
+  cl.innerHTML = '';
+  for (const c of m.checklist) {
+    cl.append(
+      el(
+        'li',
+        { class: c.met ? 'check met' : 'check' },
+        el('span', { class: 'check-mark', 'aria-label': c.met ? 'Done' : 'Not yet' }, '✓'),
+        el(
+          'div',
+          {},
+          el('div', { class: 'check-label' }, c.label),
+          el('div', { class: 'check-detail' }, c.detail),
+          c.progress !== undefined && !c.met ? el('div', { class: 'check-bar' }, el('span', { style: { width: `${Math.round(c.progress * 100)}%` } })) : null
+        )
+      )
+    );
+  }
+
+  const act = $('activity');
+  act.innerHTML = '';
+  for (const e of m.log.slice(0, 14)) act.append(el('li', {}, el('span', { class: 'when' }, fmtDate(e.date)), el('span', {}, el('span', { class: 'who' }, e.actor + ': '), e.text)));
+}
+
+/* ---------- Pay a supplier ---------- */
+
+function setupPayDialog() {
+  const dlg = $('payDialog');
+  const amount = $('payAmount');
+  amount.addEventListener('input', renderQuote);
+  $('payCancel').addEventListener('click', () => dlg.close());
+  $('payForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = $('payError');
+    err.textContent = '';
+    const body = { amount: Number(amount.value), supplierId: $('paySupplier').value, pin: $('payPin').value };
+    if (!/^\d{4}(\d{2})?$/.test(body.pin)) {
+      err.textContent = 'Enter a 4- or 6-digit UPI PIN.';
+      return;
+    }
+    $('paySubmit').disabled = true;
+    try {
+      const r = await api(`/merchants/${state.merchantId}/draw`, body);
+      dlg.close();
+      state.merchant = r.merchant;
+      renderLedger();
+      const msg = state.lang === 'en' ? `Paid ${rupee(r.drawing.amount)} to ${r.drawing.supplier.name}. Fee ${rupee(r.drawing.fee)}. About ${rupee(r.merchant.expectedDailySweep)} a day will come back from your sales.` : `${r.drawing.supplier.name} को ${rupee(r.drawing.amount)} भेज दिए। फ़ीस ${rupee(r.drawing.fee)}। रोज़ की बिक्री से लगभग ${rupee(r.merchant.expectedDailySweep)} कटेंगे।`;
+      addMessage('munshi', msg, { meta: 'Payment done' });
+      state.history.push({ role: 'assistant', content: msg });
+      speak(msg);
+      toast(`Paid ${rupee(r.drawing.amount)} to ${r.drawing.supplier.name}`);
+    } catch (e2) {
+      err.textContent = e2.message;
+    } finally {
+      $('paySubmit').disabled = false;
+    }
+  });
+}
+
+function openPay(prefill = {}) {
+  const m = state.merchant;
+  if (!(m.available >= 100)) {
+    toast(m.stage < 1 ? 'The starter line isn’t open yet.' : 'No credit available right now.');
+    return;
+  }
+  const sel = $('paySupplier');
+  sel.innerHTML = '';
+  for (const s of m.suppliers) sel.append(el('option', { value: s.id }, s.name));
+  if (prefill.supplierId) sel.value = prefill.supplierId;
+  const amount = $('payAmount');
+  amount.max = m.available;
+  amount.value = Math.min(prefill.amount || Math.min(2000, m.available), m.available);
+  $('payAvail').textContent = `${rupee(m.available)} available`;
+  $('payPin').value = '';
+  $('payError').textContent = '';
+  renderQuote();
+  $('payDialog').showModal();
+  $('payPin').focus();
+}
+
+function renderQuote() {
+  const m = state.merchant;
+  const a = Math.round(Number($('payAmount').value) || 0);
+  const q = $('payQuote');
+  q.innerHTML = '';
+  if (a < 100) return;
+  const fee = Math.round(a * m.rules.feeRate);
+  const daily = Math.max(1, Math.round(m.avgDaily * 0.2));
+  const days = Math.ceil((a + fee) / daily);
+  q.append(
+    el('div', { class: 'quote-row' }, el('span', {}, 'Supplier receives'), el('b', {}, rupee(a))),
+    el('div', { class: 'quote-row' }, el('span', {}, 'Fee'), el('b', {}, rupee(fee))),
+    el('div', { class: 'quote-row quote-total' }, el('span', {}, 'You repay in total'), el('b', {}, rupee(a + fee))),
+    el('div', { class: 'note' }, `About ${rupee(daily)} a day from your QR sales, roughly ${days} days. Due within ${m.rules.cycleDays} days.`)
+  );
+  $('paySubmit').textContent = `Pay ${rupee(a)}`;
+  $('paySubmit').disabled = a > m.available;
+  $('payError').textContent = a > m.available ? `Only ${rupee(m.available)} is available.` : '';
+}
+
+/* ---------- Pause ---------- */
+
+function setupPauseDialog() {
+  const dlg = $('pauseDialog');
+  $('pauseCancel').addEventListener('click', () => dlg.close());
+  dlg.querySelector('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('pauseError').textContent = '';
+    try {
+      const r = await api(`/merchants/${state.merchantId}/pause`, {});
+      dlg.close();
+      state.merchant = r.merchant;
+      renderLedger();
+      const msg = state.lang === 'en' ? `Repayments are paused until ${fmtDate(r.merchant.pauseUntil)}. No extra charge.` : `${fmtDate(r.merchant.pauseUntil)} तक कटौती रुकी है। कोई अतिरिक्त चार्ज नहीं।`;
+      addMessage('munshi', msg);
+      speak(msg);
+      toast('Repayments paused for 2 days');
+    } catch (e2) {
+      $('pauseError').textContent = e2.message;
+    }
+  });
+}
+
+function openPause() {
+  if (!state.merchant.canPause) {
+    toast(state.merchant.pauseUntil ? 'Repayments are already paused.' : 'There’s nothing to pause right now.');
+    return;
+  }
+  $('pauseError').textContent = '';
+  $('pauseDialog').showModal();
+}

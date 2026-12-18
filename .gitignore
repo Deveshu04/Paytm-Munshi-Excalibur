@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+
+# Secrets and local config (keep .env.example)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs and runtime
+logs/
+*.log
+npm-debug.log*
+.pid
+
+# Internal notes and scratch work
+docs/internal/
+notes/
+scratch/
+*.local.md
+.claude/
+
+# Demo video source (only the rendered video is committed)
+video/
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
