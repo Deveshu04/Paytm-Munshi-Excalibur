@@ -17,7 +17,7 @@ Theme: *Credit: Grow the Book and the Segments*
   <img src="docs/media/demo-poster.png" alt="Watch the 60-second Paytm Munshi demo" width="820">
 </a>
 
-**[Watch the 60-second demo](docs/media/paytm-munshi-demo.mp4)**
+**[Watch the 60-second demo](docs/media/paytm-munshi-demo.mp4)** (sound on)
 
 </div>
 
@@ -198,7 +198,7 @@ Paytm-Munshi-Excalibur/
 
 This is a hackathon prototype. All merchants, sales, credit lines and payments are synthetic and live in memory (restart or press **Reset** to start over). No real money moves and no real UPI PIN is checked. In production, sales would come from Paytm settlement data, credit from a partner bank or NBFC as the regulated lender (Paytm acting as Lending Service Provider under the RBI Digital Lending Directions 2025), and Munshi would run on the AI Soundbox itself.
 
-The demo video was produced with [Remotion](https://www.remotion.dev) from real screenshots of this app running in demo mode.
+The demo video was produced with [Remotion](https://www.remotion.dev) from real screenshots of this app running in demo mode. Its music is an original track generated in code; sound effects are from Remotion's free library.
 
 ## Team
 
