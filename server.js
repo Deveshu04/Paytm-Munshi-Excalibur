@@ -194,6 +194,12 @@ const server = http.createServer(async (req, res) => {
   for (const [method, pattern, handler] of routes) {
     const match = url.pathname.match(pattern);
     if (match && req.method === method) {
+      if (method === 'POST') {
+        // Writes must be JSON from this app's own page, so other sites can't spend the API key.
+        if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'Send the request body as JSON.' });
+        const origin = req.headers.origin;
+        if (origin && origin !== `http://${req.headers.host}` && origin !== `https://${req.headers.host}`) return send(res, 403, { error: 'Requests from other sites are not allowed.' });
+      }
       try {
         const body = method === 'POST' ? await readBody(req) : {};
         const result = await handler(match, body);
