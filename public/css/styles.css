@@ -342,6 +342,31 @@ main { max-width: 1360px; margin: 0 auto; padding: 24px 28px 64px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
 .quote { background: var(--paper); border-radius: var(--r-sm); padding: 12px 14px; font-size: 15px; display: grid; gap: 4px; }
 .quote:empty { display: none; }
+.pay-note { font-size: 14px; }
+.phone-dialog { border: 0; padding: 0; background: transparent; overflow: visible; margin: auto 8vw auto auto; }
+.phone-dialog::backdrop { background: rgba(2, 31, 75, 0.45); }
+.phone { width: 330px; border-radius: 42px; background: #0b1b33; padding: 12px; box-shadow: 0 30px 70px rgba(2, 31, 75, 0.45); animation: phone-in 0.35s ease-out; }
+@keyframes phone-in { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.phone-top { display: flex; justify-content: space-between; align-items: center; color: #fff; font-size: 12px; padding: 4px 18px 8px; }
+.phone-notch { width: 90px; height: 22px; border-radius: 12px; background: #000; }
+.phone-app { background: #fff; border-radius: 32px; padding: 18px 18px 14px; display: grid; gap: 10px; color: var(--ink); }
+.phone-brand { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--navy); font-size: 14px; }
+.phone-brand img { height: 18px; }
+.phone-app h2 { font-size: 20px; }
+.phone-card { background: var(--paper); border-radius: 16px; padding: 12px 14px; display: grid; gap: 4px; }
+.phone-card small, .phone-foot { color: var(--muted); font-size: 12px; }
+.phone-to { font-size: 15px; }
+.phone-amt { font-family: var(--display); font-size: 32px; color: var(--navy); font-weight: 700; }
+.phone-sub { font-size: 13px; color: var(--muted); }
+.pin-label { text-align: center; font-size: 14px; font-weight: 600; }
+.pin-dots { display: flex; justify-content: center; gap: 14px; }
+.pin-dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--navy); }
+.pin-dots i.on { background: var(--navy); }
+.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.keypad button { height: 42px; border: 0; border-radius: 12px; background: var(--paper); font-size: 20px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.keypad button:hover { background: #dce8f6; }
+.phone-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.phone-foot { text-align: center; }
 .quote-row { display: flex; justify-content: space-between; }
 .quote-row b { font-family: var(--display); color: var(--navy); }
 .quote-total { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 2px; }

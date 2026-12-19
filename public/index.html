@@ -221,17 +221,39 @@
         <small id="payAvail"></small>
       </label>
       <div class="quote" id="payQuote" aria-live="polite"></div>
-      <label class="field">
-        <span>UPI PIN</span>
-        <input id="payPin" type="password" inputmode="numeric" pattern="\d{4}(\d{2})?" maxlength="6" required placeholder="4 or 6 digits">
-        <small>Prototype: any 4 or 6 digits work. No real money moves.</small>
-      </label>
+      <p class="pay-note">Munshi sends this to your Paytm for Business app. You approve it there with your UPI PIN.</p>
       <p class="form-error" id="payError" role="alert"></p>
       <div class="modal-actions">
         <button type="button" class="btn btn-ghost" value="cancel" id="payCancel">Cancel</button>
-        <button type="submit" class="btn btn-primary" id="paySubmit">Pay</button>
+        <button type="submit" class="btn btn-primary" id="paySubmit">Send to Paytm app</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- Approval on the merchant's phone (simulated Paytm for Business app) -->
+  <dialog class="phone-dialog" id="approveDialog" aria-labelledby="approveTitle">
+    <div class="phone">
+      <div class="phone-top"><span>9:41</span><span class="phone-notch"></span><span>5G ▮▮▮</span></div>
+      <div class="phone-app">
+        <div class="phone-brand"><img src="assets/paytm-logo.png" alt="Paytm"><span>for Business</span></div>
+        <h2 id="approveTitle">Approve payment</h2>
+        <div class="phone-card">
+          <small>Requested by Munshi on your Soundbox</small>
+          <div class="phone-to">To <b id="approveTo"></b></div>
+          <div class="phone-amt" id="approveAmt"></div>
+          <div class="phone-sub" id="approveSub"></div>
+        </div>
+        <div class="pin-label">Enter UPI PIN</div>
+        <div class="pin-dots" id="pinDots"><i></i><i></i><i></i><i></i></div>
+        <p class="form-error" id="approveError" role="alert"></p>
+        <div class="keypad" id="keypad"></div>
+        <div class="phone-actions">
+          <button type="button" class="btn btn-ghost" id="approveDecline">Decline</button>
+          <button type="button" class="btn btn-primary" id="approveBtn" disabled>Approve</button>
+        </div>
+        <small class="phone-foot">Simulated app screen. No real money moves.</small>
+      </div>
+    </div>
   </dialog>
 
   <!-- Pause dialog -->

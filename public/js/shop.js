@@ -17,6 +17,15 @@ const CHIPS = {
 
 // Fixed confirmations shown after a payment or pause, so they never wait on the model.
 const CONFIRM = {
+  sent: {
+    en: () => 'I have sent the request to your Paytm app. Approve it there with your UPI PIN.',
+    hi: () => 'आपके Paytm ऐप पर अनुरोध भेज दिया है। वहाँ UPI PIN से मंज़ूरी दीजिए।',
+    mr: () => 'तुमच्या Paytm ॲपवर विनंती पाठवली आहे. तिथे UPI PIN ने मंजुरी द्या.',
+    ta: () => 'உங்கள் Paytm ஆப்பிற்கு கோரிக்கை அனுப்பியுள்ளேன். அங்கே UPI PIN மூலம் அனுமதி தாருங்கள்.',
+    bn: () => 'আপনার Paytm অ্যাপে অনুরোধ পাঠিয়েছি। সেখানে UPI PIN দিয়ে অনুমোদন করুন।',
+    te: () => 'మీ Paytm యాప్‌కు అభ్యర్థన పంపాను. అక్కడ UPI PINతో ఆమోదించండి.',
+    gu: () => 'તમારી Paytm ઍપ પર વિનંતી મોકલી છે. ત્યાં UPI PIN થી મંજૂરી આપો.',
+  },
   paid: {
     en: (s, a, f, d) => `Paid ${a} to ${s}. Fee ${f}. About ${d} a day will come back from your sales.`,
     hi: (s, a, f, d) => `${s} को ${a} भेज दिए। फ़ीस ${f}। रोज़ की बिक्री से लगभग ${d} कटेंगे।`,
@@ -194,7 +203,7 @@ function addMessage(kind, text, { meta, action } = {}) {
   if (meta) li.append(el('span', { class: 'msg-meta' }, meta));
   if (kind === 'munshi') li.append(el('button', { class: 'msg-play', type: 'button', 'aria-label': 'Play this reply aloud', title: 'Play aloud', onclick: () => speak(text, { force: true }) }, '🔊'));
   if (action && action.type === 'draw') {
-    li.append(el('div', { class: 'msg-action' }, el('button', { class: 'btn btn-primary', type: 'button', onclick: () => openPay(action) }, `Pay ${rupee(action.amount)} with UPI PIN`)));
+    li.append(el('div', { class: 'msg-action' }, el('button', { class: 'btn btn-primary', type: 'button', onclick: () => openPay(action) }, `Pay ${rupee(action.amount)} from credit line`)));
   }
   if (action && action.type === 'pause') {
     li.append(el('div', { class: 'msg-action' }, el('button', { class: 'btn btn-primary', type: 'button', onclick: () => openPause() }, 'Pause for 2 days')));
@@ -406,19 +415,69 @@ function setupPayDialog() {
   const amount = $('payAmount');
   amount.addEventListener('input', renderQuote);
   $('payCancel').addEventListener('click', () => dlg.close());
-  $('payForm').addEventListener('submit', async (e) => {
+  $('payForm').addEventListener('submit', (e) => {
     e.preventDefault();
-    const err = $('payError');
-    err.textContent = '';
-    const body = { amount: Number(amount.value), supplierId: $('paySupplier').value, pin: $('payPin').value };
-    if (!/^\d{4}(\d{2})?$/.test(body.pin)) {
-      err.textContent = 'Enter a 4- or 6-digit UPI PIN.';
+    $('payError').textContent = '';
+    const a = Math.round(Number(amount.value) || 0);
+    if (a < 100) {
+      $('payError').textContent = 'Enter an amount of at least ₹100.';
       return;
     }
-    $('paySubmit').disabled = true;
+    const supplierId = $('paySupplier').value;
+    dlg.close();
+    openApproval({ amount: a, supplierId });
+  });
+  setupApproval();
+}
+
+// The UPI PIN is entered on the merchant's phone, in the Paytm for Business app (simulated here).
+let approval = null;
+function openApproval(req) {
+  const m = state.merchant;
+  const supplier = m.suppliers.find((s) => s.id === req.supplierId);
+  approval = { ...req, pin: '' };
+  $('approveTo').textContent = supplier ? supplier.name : '';
+  $('approveAmt').textContent = rupee(req.amount);
+  const fee = Math.round(req.amount * m.rules.feeRate);
+  $('approveSub').textContent = `Fee ${rupee(fee)} · from your Munshi credit line, repaid from QR sales`;
+  $('approveError').textContent = '';
+  renderPin();
+  const sent = confirmText('sent');
+  addMessage('munshi', sent, { meta: 'Sent to Paytm app' });
+  speak(sent);
+  $('approveDialog').showModal();
+}
+
+function renderPin() {
+  [...$('pinDots').children].forEach((d, i) => d.classList.toggle('on', i < approval.pin.length));
+  $('approveBtn').disabled = approval.pin.length < 4;
+}
+
+function setupApproval() {
+  const pad = $('keypad');
+  for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫']) {
+    const b = el('button', { type: 'button', 'data-key': k, 'aria-label': k === '⌫' ? 'Delete' : k }, k);
+    if (!k) b.style.visibility = 'hidden';
+    b.addEventListener('click', () => {
+      if (!approval) return;
+      if (k === '⌫') approval.pin = approval.pin.slice(0, -1);
+      else if (approval.pin.length < 4) approval.pin += k;
+      renderPin();
+    });
+    pad.append(b);
+  }
+  $('approveDecline').addEventListener('click', () => {
+    $('approveDialog').close();
+    approval = null;
+  });
+  $('approveBtn').addEventListener('click', async () => {
+    const err = $('approveError');
+    err.textContent = '';
+    $('approveBtn').disabled = true;
     try {
-      const r = await api(`/merchants/${state.merchantId}/draw`, body);
-      dlg.close();
+      const r = await api(`/merchants/${state.merchantId}/draw`, { amount: approval.amount, supplierId: approval.supplierId, pin: approval.pin });
+      $('approveDialog').close();
+      approval = null;
       state.merchant = r.merchant;
       renderLedger();
       const msg = confirmText('paid', r.drawing.supplier.name, rupee(r.drawing.amount), rupee(r.drawing.fee), rupee(r.merchant.expectedDailySweep));
@@ -428,8 +487,7 @@ function setupPayDialog() {
       toast(`Paid ${rupee(r.drawing.amount)} to ${r.drawing.supplier.name}`);
     } catch (e2) {
       err.textContent = e2.message;
-    } finally {
-      $('paySubmit').disabled = false;
+      if (approval) renderPin();
     }
   });
 }
@@ -448,11 +506,9 @@ function openPay(prefill = {}) {
   amount.max = m.available;
   amount.value = Math.min(prefill.amount || Math.min(2000, m.available), m.available);
   $('payAvail').textContent = `${rupee(m.available)} available`;
-  $('payPin').value = '';
   $('payError').textContent = '';
   renderQuote();
   $('payDialog').showModal();
-  $('payPin').focus();
 }
 
 function renderQuote() {
@@ -470,7 +526,7 @@ function renderQuote() {
     el('div', { class: 'quote-row quote-total' }, el('span', {}, 'You repay in total'), el('b', {}, rupee(a + fee))),
     el('div', { class: 'note' }, `About ${rupee(daily)} a day from your QR sales, roughly ${days} days. Due within ${m.rules.cycleDays} days.`)
   );
-  $('paySubmit').textContent = `Pay ${rupee(a)}`;
+  $('paySubmit').textContent = `Send ${rupee(a)} to Paytm app`;
   $('paySubmit').disabled = a > m.available;
   $('payError').textContent = a > m.available ? `Only ${rupee(m.available)} is available.` : '';
 }

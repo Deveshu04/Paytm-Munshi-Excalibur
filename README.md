@@ -87,7 +87,7 @@ If you fill in more than one key, Munshi uses the first in the table, unless you
 ## A 3-minute demo walkthrough
 
 1. **Shop counter, Sharma Chai Point (Hindi).** Munshi opens with tonight's summary: today's QR sales against the 30-day average, a tip, and where credit stands. **Read replies aloud** is on by default; if the browser blocks sound before your first click, tap 🔊 on any reply.
-2. Tap **सप्लायर को ₹2,000 भेजो** (or press the mic and say it). Munshi quotes the fee in rupees and offers **Pay ₹2,000 with UPI PIN**. Enter any 4 digits. The ledger updates: available falls, outstanding rises, and the daily repayment from sales is shown.
+2. Tap **सप्लायर को ₹2,000 भेजो** (or press the mic and say it). Munshi offers **Pay ₹2,000 from credit line** and shows the fee in rupees. Send it to the Paytm app: a simulated Paytm for Business screen asks for the UPI PIN on its keypad (any 4 digits), because the PIN is always entered on the phone, never on the Soundbox. The ledger updates: available falls, outstanding rises, and the daily repayment from sales is shown.
 3. Tap **इस हफ़्ते धंधा मंदा है** ("business is slow this week"). Munshi offers a 2-day pause with no extra charge. Confirm it.
 4. Point at **What opens the regular loan**: the checklist that turns a non-borrower into a borrower, with QR sales of ₹2,000 a day as the bar.
 5. Switch the shop to **Ganesh Mobile Repair** (Marathi, still coaching) to show a merchant with no credit yet.
@@ -137,7 +137,7 @@ Each line is the lower of the step's ceiling and what 30 days of 20% sweeps can 
 
 ### Safety by design
 
-- **Munshi never moves money by itself.** The model can only *propose* a payment or a pause; the merchant confirms with a UPI PIN or a button.
+- **Munshi never moves money by itself.** The model can only *propose* a payment or a pause; the merchant approves a payment with their UPI PIN in the Paytm app, or confirms a pause with a button.
 - **The model only sees the merchant's own numbers** and is told to use nothing else.
 - **Every model reply is parsed and checked;** anything malformed falls back to a safe scripted reply.
 
