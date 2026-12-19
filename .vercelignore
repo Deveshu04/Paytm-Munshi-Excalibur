@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+docs/
+video/
+notes/
+scratch/
+.claude/
+node_modules/
+*.log

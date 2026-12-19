@@ -213,6 +213,9 @@ const server = http.createServer(async (req, res) => {
   send(res, 404, { error: 'No such API route' });
 });
 
+// On Vercel, api/index.js passes requests to this server instead of listening on a port.
+module.exports = server;
+if (require.main === module) {
 server.on('error', (e) => {
   if (e.code === 'EADDRINUSE') console.error(`\n  Port ${PORT} is already in use. Set PORT=3001 (or another free port) in .env and run npm start again.\n`);
   else console.error(e);
@@ -224,3 +227,4 @@ server.listen(PORT, () => {
   const mode = s.mode === 'live' ? `Live AI: ${s.label} (${s.model})` : 'Demo mode (add an API key to .env for live AI)';
   console.log(`\n  Paytm Munshi is running at http://localhost:${PORT}\n  ${mode}\n`);
 });
+}

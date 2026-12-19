@@ -31,3 +31,6 @@ video/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Vercel CLI link
+.vercel
